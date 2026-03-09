@@ -23,6 +23,24 @@ interface WsRequestEnvelope {
   };
 }
 
+function withPageToken(url: string): string {
+  try {
+    const pageUrl = new URL(window.location.href);
+    const token = pageUrl.searchParams.get("token")?.trim();
+    if (!token) {
+      return url;
+    }
+
+    const wsUrl = new URL(url);
+    if (!wsUrl.searchParams.has("token")) {
+      wsUrl.searchParams.set("token", token);
+    }
+    return wsUrl.toString();
+  } catch {
+    return url;
+  }
+}
+
 export class WsTransport {
   private ws: WebSocket | null = null;
   private nextId = 1;
@@ -38,13 +56,14 @@ export class WsTransport {
     // In dev mode, VITE_WS_URL points to the server's WebSocket endpoint.
     // In production, the page is served by the WS server on the same host:port.
     const envUrl = import.meta.env.VITE_WS_URL as string | undefined;
-    this.url =
+    const baseUrl =
       url ??
       (bridgeUrl && bridgeUrl.length > 0
         ? bridgeUrl
         : envUrl && envUrl.length > 0
           ? envUrl
           : `${window.location.protocol === "https:" ? "wss" : "ws"}://${window.location.hostname}:${window.location.port}`);
+    this.url = withPageToken(baseUrl);
     this.connect();
   }
 

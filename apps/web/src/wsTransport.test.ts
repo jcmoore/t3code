@@ -84,6 +84,25 @@ afterEach(() => {
 });
 
 describe("WsTransport", () => {
+  it("forwards the page token to the websocket URL", () => {
+    Object.defineProperty(globalThis, "window", {
+      configurable: true,
+      value: {
+        location: {
+          href: "http://localhost:3020/?token=secret-token",
+          hostname: "localhost",
+          port: "3020",
+          protocol: "http:",
+        },
+        desktopBridge: undefined,
+      },
+    });
+
+    const transport = new WsTransport("ws://localhost:3020");
+    expect(getSocket().url).toBe("ws://localhost:3020/?token=secret-token");
+    transport.dispose();
+  });
+
   it("routes valid push envelopes to channel listeners", () => {
     const transport = new WsTransport("ws://localhost:3020");
     const socket = getSocket();

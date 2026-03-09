@@ -210,6 +210,22 @@ const isWildcardHost = (host: string | undefined): boolean =>
 const formatHostForUrl = (host: string): string =>
   host.includes(":") && !host.startsWith("[") ? `[${host}]` : host;
 
+const withAuthToken = (url: string, authToken: string | undefined): string => {
+  if (!authToken) {
+    return url;
+  }
+
+  try {
+    const nextUrl = new URL(url);
+    if (!nextUrl.searchParams.has("token")) {
+      nextUrl.searchParams.set("token", authToken);
+    }
+    return nextUrl.toString();
+  } catch {
+    return url;
+  }
+};
+
 export const recordStartupHeartbeat = Effect.gen(function* () {
   const analytics = yield* AnalyticsService;
   const projectionSnapshotQuery = yield* ProjectionSnapshotQuery;
@@ -262,18 +278,19 @@ const makeServerProgram = (input: CliInput) =>
         ? `http://${formatHostForUrl(config.host)}:${config.port}`
         : localUrl;
     const { authToken, devUrl, ...safeConfig } = config;
+    const browserUrl = withAuthToken(devUrl?.toString() ?? bindUrl, authToken);
     yield* Effect.logInfo("T3 Code running", {
       ...safeConfig,
+      browserUrl,
       devUrl: devUrl?.toString(),
       authEnabled: Boolean(authToken),
     });
 
     if (!config.noBrowser) {
-      const target = config.devUrl?.toString() ?? bindUrl;
-      yield* openDeps.openBrowser(target).pipe(
+      yield* openDeps.openBrowser(browserUrl).pipe(
         Effect.catch(() =>
           Effect.logInfo("browser auto-open unavailable", {
-            hint: `Open ${target} in your browser.`,
+            hint: `Open ${browserUrl} in your browser.`,
           }),
         ),
       );
